@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Lavagna</title>
+<style>
+  :root { --bar: 84px; --bg: #fdfdf8; --ink: #1d1d1f; --ui: #f1f1ec; --line: #dcdcd4; --acc: #2f6fde; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink);
+    user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  #board { position: fixed; left: 0; right: 0; top: 0; bottom: var(--bar); }
+  #board.grid { background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 40px 40px; }
+  #board.dots { background-image: radial-gradient(var(--line) 2px, transparent 2px); background-size: 40px 40px; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar); background: var(--ui);
+    border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    overflow-x: auto; }
+  .grp { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-right: 1px solid var(--line); }
+  .grp:last-child { border-right: 0; }
+  button { height: 60px; min-width: 60px; border: 2px solid transparent; border-radius: 14px; background: #fff;
+    font-size: 26px; cursor: pointer; display: grid; place-items: center; padding: 0 10px; color: var(--ink); }
+  button:active { transform: scale(.94); }
+  button.on { border-color: var(--acc); box-shadow: 0 0 0 2px #2f6fde33; }
+  button:disabled { opacity: .35; }
+  .sw { width: 52px; min-width: 52px; height: 52px; border-radius: 50%; padding: 0; border: 3px solid #fff;
+    box-shadow: 0 0 0 1px var(--line); }
+  .sw.on { box-shadow: 0 0 0 3px var(--acc); border-color: #fff; }
+  .dot { border-radius: 50%; background: var(--ink); display: block; }
+  #page { font-size: 20px; min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+  #toast { position: fixed; left: 50%; top: 24px; transform: translateX(-50%); background: #1d1d1fe6; color: #fff;
+    padding: 12px 22px; border-radius: 12px; font-size: 20px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  #confirm { position: fixed; inset: 0; background: #0006; display: none; place-items: center; }
+  #confirm.show { display: grid; }
+  #confirm div { background: #fff; border-radius: 20px; padding: 30px 34px; font-size: 24px; text-align: center; }
+  #confirm p { margin: 0 0 22px; }
+  #confirm button { display: inline-grid; margin: 0 8px; font-size: 22px; padding: 0 26px; border: 2px solid var(--line); }
+  #confirm .danger { background: #d93a3a; color: #fff; border-color: #d93a3a; }
+</style>
+</head>
+<body>
+<div id="board" class="grid"><canvas id="cv"></canvas></div>
+
+<div id="bar">
+  <div class="grp" id="tools">
+    <button data-tool="pen" class="on" title="Penna">✏️</button>
+    <button data-tool="marker" title="Evidenziatore">🖍️</button>
+    <button data-tool="eraser" title="Gomma">🧽</button>
+  </div>
+  <div class="grp" id="colors"></div>
+  <div class="grp" id="sizes"></div>
+  <div class="grp">
+    <button id="undo" title="Annulla">↶</button>
+    <button id="redo" title="Ripeti">↷</button>
+    <button id="clear" title="Pulisci pagina">🗑️</button>
+  </div>
+  <div class="grp">
+    <button id="prev" title="Pagina precedente">◀</button>
+    <span id="page">1/1</span>
+    <button id="next" title="Pagina successiva / nuova">▶</button>
+  </div>
+  <div class="grp">
+    <button id="bgbtn" title="Sfondo">▦</button>
+    <button id="save" title="Scarica PNG">💾</button>
+    <button id="fs" title="Schermo intero">⛶</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="confirm"><div><p>Cancellare tutta la pagina?</p>
+  <button id="no">Annulla</button><button id="yes" class="danger">Cancella</button></div></div>
+
+<script>
+(() => {
+  const KEY = 'lavagna-echo-v1';
+  const COLORS = ['#1d1d1f', '#d93a3a', '#2f6fde', '#1f9d55', '#f29d0c', '#8e44ad', '#ffffff'];
+  const SIZES = [3, 7, 14, 28];
+  const BGS = ['grid', 'dots', ''];
+
+  const board = document.getElementById('board');
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+
+  let state = { pages: [{ strokes: [], redo: [] }], cur: 0, bg: 'grid' };
+  let tool = 'pen', color = COLORS[0], size = SIZES[1];
+  let drawing = null, dpr = 1;
+
+  // ---- persistenza ----
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.pages) && s.pages.length) state = s;
+    } catch (e) {}
+  }
+  let saveT;
+  function save() {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => {
+      try { localStorage.setItem(KEY, JSON.stringify(state)); }
+      catch (e) { toast('Memoria piena: scarica o pulisci qualche pagina'); }
+    }, 400);
+  }
+  const page = () => state.pages[state.cur];
+
+  // ---- canvas ----
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    const r = board.getBoundingClientRect();
+    cv.width = Math.round(r.width * dpr);
+    cv.height = Math.round(r.height * dpr);
+    redraw();
+  }
+
+  function styleFor(s) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineWidth = s.w * dpr;
+    if (s.t === 'eraser') { ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 1; ctx.strokeStyle = '#000'; }
+    else { ctx.globalCompositeOperation = s.t === 'marker' ? 'multiply' : 'source-over';
+           ctx.globalAlpha = s.t === 'marker' ? 0.35 : 1; ctx.strokeStyle = s.c; ctx.fillStyle = s.c; }
+  }
+
+  function drawStroke(s) {
+    const p = s.p; if (!p.length) return;
+    styleFor(s);
+    if (p.length === 1) {
+      ctx.beginPath(); ctx.arc(p[0][0] * dpr, p[0][1] * dpr, s.w * dpr / 2, 0, Math.PI * 2);
+      if (s.t === 'eraser') ctx.fillStyle = '#000';
+      ctx.fill(); return;
+    }
+    ctx.beginPath();
+    ctx.moveTo(p[0][0] * dpr, p[0][1] * dpr);
+    for (let i = 1; i < p.length - 1; i++) {
+      const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2;
+      ctx.quadraticCurveTo(p[i][0] * dpr, p[i][1] * dpr, mx * dpr, my * dpr);
+    }
+    const l = p[p.length - 1]; ctx.lineTo(l[0] * dpr, l[1] * dpr);
+    ctx.stroke();
+  }
+
+  function redraw() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const s of page().strokes) drawStroke(s);
+    if (drawing) drawStroke(drawing);
+    ui();
+  }
+
+  // ---- input ----
+  const pos = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 10) / 10, Math.round((e.clientY - r.top) * 10) / 10]; };
+
+  cv.addEventListener('pointerdown', e => {
+    if (drawing) return;
+    cv.setPointerCapture(e.pointerId);
+    const w = tool === 'eraser' ? size * 3 : tool === 'marker' ? size * 2.5 : size;
+    drawing = { t: tool, c: color, w, p: [pos(e)], id: e.pointerId };
+    drawStroke(drawing);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drawing || e.pointerId !== drawing.id) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of evs) {
+      const q = pos(ev), l = drawing.p[drawing.p.length - 1];
+      if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) >= 1.5) drawing.p.push(q);
+    }
+    // il marker semitrasparente va ridisegnato intero per non accumulare opacità
+    if (drawing.t === 'marker') redraw();
+    else { const p = drawing.p, n = p.length; if (n >= 2) drawStroke({ ...drawing, p: p.slice(Math.max(0, n - 3)) }); }
+  });
+  const end = e => {
+    if (!drawing || e.pointerId !== drawing.id) return;
+    const s = drawing; delete s.id; drawing = null;
+    page().strokes.push(s); page().redo = [];
+    redraw(); save();
+  };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+
+  // ---- barra ----
+  const $ = id => document.getElementById(id);
+  const colorsEl = $('colors'), sizesEl = $('sizes');
+  COLORS.forEach((c, i) => {
+    const b = document.createElement('button'); b.className = 'sw' + (i === 0 ? ' on' : '');
+    b.style.background = c; b.onclick = () => { color = c; if (tool === 'eraser') setTool('pen'); mark(colorsEl, b); };
+    colorsEl.appendChild(b);
+  });
+  SIZES.forEach((s, i) => {
+    const b = document.createElement('button'); if (i === 1) b.className = 'on';
+    const d = document.createElement('span'); d.className = 'dot'; const px = Math.min(s, 30);
+    d.style.width = d.style.height = Math.max(px, 4) + 'px'; b.appendChild(d);
+    b.onclick = () => { size = s; mark(sizesEl, b); }; sizesEl.appendChild(b);
+  });
+  function mark(parent, el) { [...parent.children].forEach(x => x.classList.toggle('on', x === el)); }
+  function setTool(t) { tool = t; [...$('tools').children].forEach(b => b.classList.toggle('on', b.dataset.tool === t)); }
+  $('tools').onclick = e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); };
+
+  $('undo').onclick = () => { const p = page(); if (p.strokes.length) { p.redo.push(p.strokes.pop()); redraw(); save(); } };
+  $('redo').onclick = () => { const p = page(); if (p.redo.length) { p.strokes.push(p.redo.pop()); redraw(); save(); } };
+  $('clear').onclick = () => $('confirm').classList.add('show');
+  $('no').onclick = () => $('confirm').classList.remove('show');
+  $('yes').onclick = () => {
+    $('confirm').classList.remove('show');
+    const p = page();
+    if (state.pages.length > 1 && p.strokes.length === 0) { state.pages.splice(state.cur, 1); state.cur = Math.max(0, state.cur - 1); }
+    else { p.redo = p.strokes.reverse(); p.strokes = []; }
+    redraw(); save();
+  };
+  $('prev').onclick = () => { if (state.cur > 0) { state.cur--; redraw(); save(); } };
+  $('next').onclick = () => {
+    if (state.cur === state.pages.length - 1) {
+      if (!page().strokes.length) { toast('Pagina vuota: disegna prima di crearne un\'altra'); return; }
+      state.pages.push({ strokes: [], redo: [] }); toast('Nuova pagina');
+    }
+    state.cur++; redraw(); save();
+  };
+  $('bgbtn').onclick = () => { state.bg = BGS[(BGS.indexOf(state.bg) + 1) % BGS.length]; applyBg(); save(); };
+  function applyBg() { board.className = state.bg; }
+
+  $('save').onclick = () => {
+    const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
+    const o = out.getContext('2d'); o.fillStyle = '#ffffff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
+    const a = document.createElement('a');
+    a.download = 'lavagna-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.png';
+    a.href = out.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
+  };
+  $('fs').onclick = () => {
+    const d = document, el = d.documentElement;
+    try {
+      if (!d.fullscreenElement && !d.webkitFullscreenElement) (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+      else (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    } catch (e) { toast('Schermo intero non disponibile'); }
+  };
+
+  function ui() {
+    const p = page();
+    $('undo').disabled = !p.strokes.length; $('redo').disabled = !p.redo.length;
+    $('prev').disabled = state.cur === 0;
+    $('page').textContent = (state.cur + 1) + '/' + state.pages.length;
+  }
+  let tT;
+  function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tT); tT = setTimeout(() => t.classList.remove('show'), 1800); }
+
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('touchmove', e => { if (e.target === cv) e.preventDefault(); }, { passive: false });
+  window.addEventListener('resize', resize);
+
+  load(); applyBg(); resize();
+})();
+</script>
+</body>
+</html>
