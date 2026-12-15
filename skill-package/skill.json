@@ -1,0 +1,42 @@
+{
+  "manifest": {
+    "publishingInformation": {
+      "locales": {
+        "it-IT": {
+          "name": "La mia lavagna",
+          "summary": "Una lavagna touch per scrivere e disegnare sull'Echo Show.",
+          "description": "Apre a tutto schermo una lavagna su cui scrivere e disegnare con le dita. Puoi cambiare colore, pulire la lavagna e sfogliare le pagine anche con la voce.",
+          "examplePhrases": [
+            "Alexa, apri la mia lavagna",
+            "Alexa, pulisci la lavagna",
+            "Alexa, nuova pagina"
+          ],
+          "keywords": ["lavagna", "disegno", "appunti", "whiteboard"]
+        }
+      },
+      "isAvailableWorldwide": false,
+      "distributionCountries": ["IT"],
+      "testingInstructions": "Dire 'Alexa, apri la mia lavagna' su un Echo Show.",
+      "category": "ORGANIZERS_AND_ASSISTANTS",
+      "distributionMode": "PUBLIC"
+    },
+    "apis": {
+      "custom": {
+        "interfaces": [
+          { "type": "ALEXA_PRESENTATION_HTML" }
+        ]
+      }
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false,
+      "locales": {
+        "it-IT": {}
+      }
+    },
+    "manifestVersion": "1.0"
+  }
+}

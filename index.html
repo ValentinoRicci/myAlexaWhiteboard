@@ -42,6 +42,8 @@
   #confirm button { display: inline-grid; margin: 0 8px; font-size: 22px; padding: 0 26px; border: 2px solid var(--line); }
   #confirm .danger { background: #d93a3a; color: #fff; border-color: #d93a3a; }
 </style>
+<!-- Libreria Alexa Web API: attiva solo quando la pagina è aperta dalla skill -->
+<script defer src="https://cdn.html.games.alexa.a2z.com/alexa-html/latest/alexa-html.js"></script>
 </head>
 <body>
 <div id="board" class="grid"><canvas id="cv"></canvas></div>
@@ -203,13 +205,13 @@
   $('redo').onclick = () => { const p = page(); if (p.redo.length) { p.strokes.push(p.redo.pop()); redraw(); save(); } };
   $('clear').onclick = () => $('confirm').classList.add('show');
   $('no').onclick = () => $('confirm').classList.remove('show');
-  $('yes').onclick = () => {
-    $('confirm').classList.remove('show');
+  $('yes').onclick = () => { $('confirm').classList.remove('show'); clearPage(); };
+  function clearPage() {
     const p = page();
     if (state.pages.length > 1 && p.strokes.length === 0) { state.pages.splice(state.cur, 1); state.cur = Math.max(0, state.cur - 1); }
     else { p.redo = p.strokes.reverse(); p.strokes = []; }
     redraw(); save();
-  };
+  }
   $('prev').onclick = () => { if (state.cur > 0) { state.cur--; redraw(); save(); } };
   $('next').onclick = () => {
     if (state.cur === state.pages.length - 1) {
@@ -248,6 +250,52 @@
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('touchmove', e => { if (e.target === cv) e.preventDefault(); }, { passive: false });
   window.addEventListener('resize', resize);
+
+  // ---- comandi (usati dalla voce via skill Alexa) ----
+  const COLOR_NAMES = { nero: 0, rosso: 1, blu: 2, verde: 3, arancione: 4, viola: 5, bianco: 6 };
+  const TOOL_NAMES = { penna: 'pen', evidenziatore: 'marker', gomma: 'eraser' };
+  function command(m) {
+    if (!m || !m.action) return;
+    switch (m.action) {
+      case 'clear': clearPage(); toast('Pagina pulita'); break;
+      case 'undo': $('undo').onclick(); break;
+      case 'redo': $('redo').onclick(); break;
+      case 'newPage':
+        if (page().strokes.length) { state.pages.push({ strokes: [], redo: [] }); state.cur = state.pages.length - 1; redraw(); save(); toast('Nuova pagina'); }
+        else toast('Sei già su una pagina vuota');
+        break;
+      case 'prevPage': $('prev').onclick(); break;
+      case 'nextPage': if (state.cur < state.pages.length - 1) { state.cur++; redraw(); save(); } break;
+      case 'color': {
+        const i = COLOR_NAMES[(m.value || '').toLowerCase()];
+        if (i !== undefined) colorsEl.children[i].onclick();
+        break;
+      }
+      case 'tool': { const t = TOOL_NAMES[(m.value || '').toLowerCase()]; if (t) setTool(t); break; }
+      case 'background': $('bgbtn').onclick(); break;
+    }
+  }
+  window.lavagnaCommand = command;
+
+  // ---- ponte con la skill Alexa (Web API for Games) ----
+  let alexaClient = null, lastPing = Date.now();
+  window.addEventListener('load', () => {
+    if (!window.Alexa || !Alexa.create) return;   // aperta da un browser normale
+    Alexa.create({ version: '1.1' })
+      .then(({ alexa }) => {
+        alexaClient = alexa;
+        $('fs').style.display = 'none';             // già a schermo intero dentro Alexa
+        alexa.skill.onMessage(command);
+      })
+      .catch(() => {});
+  });
+  // tiene viva la sessione della skill mentre si disegna
+  cv.addEventListener('pointerup', () => {
+    if (alexaClient && Date.now() - lastPing > 120000) {
+      lastPing = Date.now();
+      try { alexaClient.skill.sendMessage({ type: 'keepalive' }); } catch (e) {}
+    }
+  });
 
   load(); applyBg(); resize();
 })();
