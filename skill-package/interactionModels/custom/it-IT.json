@@ -79,11 +79,12 @@
           "slots": [ { "name": "strumento", "type": "STRUMENTO" } ],
           "samples": [
             "usa la {strumento}",
-            "usa l'{strumento}",
+            "usa {strumento}",
             "passa alla {strumento}",
-            "passa all'{strumento}",
+            "passa a {strumento}",
             "prendi la {strumento}",
-            "prendi l'{strumento}"
+            "prendi {strumento}",
+            "strumento {strumento}"
           ]
         },
         {
