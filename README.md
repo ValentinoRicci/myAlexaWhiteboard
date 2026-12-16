@@ -13,7 +13,7 @@ Lavagna touch per scrivere e disegnare sull'Echo Show 15, apribile con la voce:
 | `index.html` | La lavagna (file unico, nessuna dipendenza) |
 | `skill-package/skill.json` | Manifesto della skill (interfaccia `ALEXA_PRESENTATION_HTML`) |
 | `skill-package/interactionModels/custom/it-IT.json` | Modello vocale in italiano |
-| `lambda/` | Backend Node.js (ask-sdk-core) |
+| `lambda/index.mjs` | Backend AWS Lambda (Node.js, nessuna dipendenza) |
 
 ## Comandi vocali (con la lavagna aperta)
 
@@ -25,15 +25,17 @@ Lavagna touch per scrivere e disegnare sull'Echo Show 15, apribile con la voce:
 - "Alexa, cambia sfondo"
 - "Alexa, esci" chiude la lavagna
 
-## Installazione della skill (Alexa-hosted, gratis)
+## Installazione della skill
 
-1. https://developer.amazon.com/alexa/console/ask → **Create Skill**.
-2. Nome `La mia lavagna`, lingua **Italian (IT)**, tipo **Custom**, hosting **Alexa-hosted (Node.js)**.
-3. Nella scelta del template: **Import skill** e incolla
-   `https://github.com/ValentinoRicci/myAlexaWhiteboard.git`
-4. Attendi la creazione, poi **Build Model**.
-5. Scheda **Test** → abilita il test in **Development**.
-6. Sull'Echo Show (stesso account Amazon): "Alexa, apri la mia lavagna".
+Le skill Alexa-hosted non si possono più creare (dall'8/12/2026): il backend gira su AWS Lambda.
+
+1. Console Alexa: skill Custom, *Provision your own*, *Start from Scratch*.
+2. *Interaction Model → JSON Editor*: incolla `skill-package/interactionModels/custom/it-IT.json`, Save, Build.
+3. *Interfaces*: attiva **Alexa Web API for Games**.
+4. AWS Lambda, regione **Europe (Ireland) eu-west-1**: funzione Node.js 22.x, incolla `lambda/index.mjs`, Deploy.
+5. Trigger **Alexa** (Alexa Skills Kit) con lo Skill ID della skill.
+6. Console Alexa → *Endpoint*: AWS Lambda ARN della funzione, Save.
+7. *Test* → Development, poi sull'Echo: "Alexa, apri la mia lavagna".
 
 Facoltativo: routine nell'app Alexa con frase "apri lavagna" e azione personalizzata
 "apri la mia lavagna", per aprirla con una frase più corta.
