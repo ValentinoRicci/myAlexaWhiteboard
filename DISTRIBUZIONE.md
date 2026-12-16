@@ -20,7 +20,9 @@ Trasforma lo schermo del tuo Echo Show in una lavagna: lascia un messaggio alla 
 
 Scrivi e disegna con le dita, scegli tra 7 colori e 4 spessori, usa l'evidenziatore e la gomma. Puoi avere più pagine e scegliere lo sfondo a quadretti, a puntini o bianco. I disegni restano salvati sul dispositivo anche quando chiudi la lavagna.
 
-Puoi usarla anche con la voce, mentre la lavagna è aperta:
+Puoi anche dettare: di' "Alexa, scrivi ridare 50 euro a Sofia" e la frase compare sulla lavagna. A lavagna chiusa: "Alexa, chiedi alla mia lavagna di scrivere comprare il latte".
+
+Altri comandi vocali, mentre la lavagna è aperta:
 - "Alexa, pulisci la lavagna"
 - "Alexa, togli l'ultimo segno"
 - "Alexa, nuova pagina" / "pagina precedente"
@@ -72,7 +74,7 @@ https://valentinoricci.github.io/myAlexaWhiteboard/privacy.html
 ```
 The skill opens a full-screen drawing board (HTML web app, Alexa Web API for Games) and therefore requires an Echo device with a screen (e.g. Echo Show). On devices without a screen it tells the user that a screen is required and ends the session.
 
-To test: say "Alexa, apri la mia lavagna", draw with a finger, then try the in-session voice commands: "pulisci la lavagna", "togli l'ultimo segno", "nuova pagina", "pagina precedente", "usa il rosso", "prendi la gomma", "cambia sfondo", "aiuto". "Alexa, esci" closes the board.
+To test: say "Alexa, apri la mia lavagna", draw with a finger, then try the in-session voice commands: "scrivi comprare il latte", "pulisci la lavagna", "togli l'ultimo segno", "nuova pagina", "pagina precedente", "usa il rosso", "prendi la gomma", "cambia sfondo", "aiuto". "Alexa, esci" closes the board.
 
 No account linking, no purchases, no personal data. Drawings are stored only in the device's browser storage.
 ```

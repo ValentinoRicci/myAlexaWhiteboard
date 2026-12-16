@@ -3,11 +3,26 @@
     "languageModel": {
       "invocationName": "la mia lavagna",
       "intents": [
-        { "name": "AMAZON.CancelIntent", "samples": [] },
-        { "name": "AMAZON.HelpIntent", "samples": [] },
-        { "name": "AMAZON.StopIntent", "samples": [] },
-        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
-        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
         {
           "name": "PulisciIntent",
           "samples": [
@@ -64,19 +79,28 @@
         },
         {
           "name": "ColoreIntent",
-          "slots": [ { "name": "colore", "type": "COLORE" } ],
+          "slots": [
+            {
+              "name": "colore",
+              "type": "COLORE"
+            }
+          ],
           "samples": [
             "colore {colore}",
             "usa il {colore}",
             "usa il colore {colore}",
             "passa al {colore}",
-            "scrivi in {colore}",
             "metti il {colore}"
           ]
         },
         {
           "name": "StrumentoIntent",
-          "slots": [ { "name": "strumento", "type": "STRUMENTO" } ],
+          "slots": [
+            {
+              "name": "strumento",
+              "type": "STRUMENTO"
+            }
+          ],
           "samples": [
             "usa la {strumento}",
             "usa {strumento}",
@@ -94,27 +118,112 @@
             "cambia lo sfondo",
             "sfondo diverso"
           ]
+        },
+        {
+          "name": "TestoIntent",
+          "slots": [
+            {
+              "name": "testo",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "scrivi {testo}",
+            "scrivere {testo}",
+            "annota {testo}",
+            "annotare {testo}",
+            "scrivi sulla lavagna {testo}",
+            "aggiungi la nota {testo}",
+            "prendi nota {testo}"
+          ]
         }
       ],
       "types": [
         {
           "name": "COLORE",
           "values": [
-            { "name": { "value": "nero", "synonyms": ["nera"] } },
-            { "name": { "value": "rosso", "synonyms": ["rossa"] } },
-            { "name": { "value": "blu", "synonyms": ["azzurro", "blue"] } },
-            { "name": { "value": "verde" } },
-            { "name": { "value": "arancione", "synonyms": ["giallo", "arancio"] } },
-            { "name": { "value": "viola", "synonyms": ["lilla"] } },
-            { "name": { "value": "bianco", "synonyms": ["bianca"] } }
+            {
+              "name": {
+                "value": "nero",
+                "synonyms": [
+                  "nera"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "rosso",
+                "synonyms": [
+                  "rossa"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "blu",
+                "synonyms": [
+                  "azzurro",
+                  "blue"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "verde"
+              }
+            },
+            {
+              "name": {
+                "value": "arancione",
+                "synonyms": [
+                  "giallo",
+                  "arancio"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "viola",
+                "synonyms": [
+                  "lilla"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "bianco",
+                "synonyms": [
+                  "bianca"
+                ]
+              }
+            }
           ]
         },
         {
           "name": "STRUMENTO",
           "values": [
-            { "name": { "value": "penna", "synonyms": ["matita", "pennarello"] } },
-            { "name": { "value": "evidenziatore" } },
-            { "name": { "value": "gomma", "synonyms": ["cancellino"] } }
+            {
+              "name": {
+                "value": "penna",
+                "synonyms": [
+                  "matita",
+                  "pennarello"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "evidenziatore"
+              }
+            },
+            {
+              "name": {
+                "value": "gomma",
+                "synonyms": [
+                  "cancellino"
+                ]
+              }
+            }
           ]
         }
       ]

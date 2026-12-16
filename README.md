@@ -20,6 +20,8 @@ Lavagna touch per scrivere e disegnare sull'Echo Show 15, apribile con la voce:
 
 ## Comandi vocali (con la lavagna aperta)
 
+- "Alexa, scrivi ridare 50 euro a Sofia" (scrive la frase sulla lavagna)
+- "Alexa, chiedi alla mia lavagna di scrivere comprare il latte" (la apre e scrive)
 - "Alexa, pulisci la lavagna" / "cancella tutto"
 - "Alexa, togli l'ultimo segno" / "rimetti l'ultimo segno"
 - "Alexa, nuova pagina" / "pagina precedente" / "pagina successiva"

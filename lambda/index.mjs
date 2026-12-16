@@ -19,8 +19,8 @@ const SIMPLE = {
   SfondoIntent: { action: 'background' }
 };
 
-const HELP = "Disegna con il dito. Puoi dire: pulisci la lavagna, nuova pagina, " +
-  "togli l'ultimo segno, usa il rosso, oppure prendi la gomma.";
+const HELP = "Disegna con il dito, oppure dettami una frase: di' per esempio scrivi comprare il latte. " +
+  "Puoi anche dire: pulisci la lavagna, nuova pagina, togli l'ultimo segno, usa il rosso, oppure prendi la gomma.";
 
 // ---- costruzione delle risposte ----
 const reply = ({ speech, directives, end } = {}) => {
@@ -195,6 +195,28 @@ const handleAlexa = async (event) => {
         return v
           ? toPage({ action: 'tool', value: v })
           : toPage({ action: 'none' }, 'Puoi usare penna, evidenziatore o gomma.');
+      }
+      if (name === 'TestoIntent') {
+        const slot = intent.slots && intent.slots.testo;
+        const testo = slot && slot.value;
+        if (!testo) return toPage({ action: 'none' }, 'Cosa vuoi che scriva? Di\' per esempio: scrivi comprare il latte.');
+        const message = { action: 'text', value: testo };
+        // Lavagna non ancora aperta ("chiedi alla mia lavagna di scrivere..."): la apre e scrive
+        if (!event.session || event.session.new) {
+          if (!supported['Alexa.Presentation.HTML']) {
+            return reply({ speech: 'La lavagna funziona solo su un dispositivo Echo con schermo.', end: true });
+          }
+          return reply({
+            speech: 'Scritto sulla lavagna.',
+            directives: [{
+              type: 'Alexa.Presentation.HTML.Start',
+              request: { uri: WEB_APP_URL, method: 'GET' },
+              configuration: { timeoutInSeconds: TIMEOUT_SECONDS },
+              data: message
+            }]
+          });
+        }
+        return toPage(message, 'Scritto.');
       }
       if (name === 'AMAZON.HelpIntent') return toPage({ action: 'none' }, HELP);
       if (['AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.NavigateHomeIntent'].includes(name)) {

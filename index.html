@@ -99,14 +99,17 @@
       if (s && Array.isArray(s.pages) && s.pages.length) state = s;
     } catch (e) {}
   }
-  let saveT;
-  function save() {
-    clearTimeout(saveT);
-    saveT = setTimeout(() => {
-      try { localStorage.setItem(KEY, JSON.stringify(state)); }
-      catch (e) { toast('Memoria piena: scarica o pulisci qualche pagina'); }
-    }, 400);
+  let saveT = null;
+  function saveNow() {
+    clearTimeout(saveT); saveT = null;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { toast('Memoria piena: scarica o pulisci qualche pagina'); }
   }
+  function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 400); }
+  // se la pagina viene chiusa (es. "Alexa, esci") salva subito le modifiche in sospeso
+  const flush = () => { if (saveT !== null) saveNow(); };
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   const page = () => state.pages[state.cur];
 
   // ---- canvas ----
@@ -126,7 +129,59 @@
            ctx.globalAlpha = s.t === 'marker' ? 0.35 : 1; ctx.strokeStyle = s.c; ctx.fillStyle = s.c; }
   }
 
+  // ---- testo dettato a voce ----
+  const TEXT_FONT = '"Segoe Print", "Comic Sans MS", "Bradley Hand", "Chalkboard SE", cursive, sans-serif';
+  const TEXT_SIZE = 44, TEXT_MARGIN = 40;
+
+  function drawText(s) {
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    ctx.fillStyle = s.c; ctx.textBaseline = 'top';
+    ctx.font = (s.fs * dpr) + 'px ' + TEXT_FONT;
+    s.lines.forEach((ln, i) => ctx.fillText(ln, s.x * dpr, (s.y + i * s.lh) * dpr));
+  }
+
+  function wrapText(txt, fs, maxW) {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.font = fs + 'px ' + TEXT_FONT;
+    const lines = []; let cur = '';
+    for (const w of txt.split(/\s+/)) {
+      const t = cur ? cur + ' ' + w : w;
+      if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t;
+    }
+    if (cur) lines.push(cur);
+    ctx.restore();
+    return lines;
+  }
+
+  function contentBottom(p) {
+    let b = 0;
+    for (const s of p.strokes) {
+      if (s.t === 'eraser') continue;
+      if (s.t === 'text') b = Math.max(b, s.y + s.lines.length * s.lh);
+      else for (const q of s.p) b = Math.max(b, q[1] + s.w / 2);
+    }
+    return b;
+  }
+
+  function addText(raw) {
+    let txt = String(raw || '').trim(); if (!txt) return;
+    txt = txt.charAt(0).toUpperCase() + txt.slice(1);
+    const r = cv.getBoundingClientRect();
+    const fs = TEXT_SIZE, lh = Math.round(fs * 1.3);
+    const lines = wrapText(txt, fs, r.width - 2 * TEXT_MARGIN);
+    const bottom = contentBottom(page());
+    let y = bottom ? bottom + 20 : TEXT_MARGIN;
+    if (y + lines.length * lh > r.height - TEXT_MARGIN && page().strokes.length) {
+      state.pages.push({ strokes: [], redo: [] }); state.cur = state.pages.length - 1;
+      y = TEXT_MARGIN; toast('Pagina piena: nuova pagina');
+    }
+    const c = color === '#ffffff' ? COLORS[0] : color; // il bianco sulla lavagna non si vedrebbe
+    page().strokes.push({ t: 'text', c, x: TEXT_MARGIN, y, fs, lh, lines });
+    page().redo = [];
+    redraw(); save();
+  }
+
   function drawStroke(s) {
+    if (s.t === 'text') { drawText(s); return; }
     const p = s.p; if (!p.length) return;
     styleFor(s);
     if (p.length === 1) {
@@ -273,6 +328,7 @@
       }
       case 'tool': { const t = TOOL_NAMES[(m.value || '').toLowerCase()]; if (t) setTool(t); break; }
       case 'background': $('bgbtn').onclick(); break;
+      case 'text': addText(m.value); break;
     }
   }
   window.lavagnaCommand = command;
@@ -282,10 +338,11 @@
   window.addEventListener('load', () => {
     if (!window.Alexa || !Alexa.create) return;   // aperta da un browser normale
     Alexa.create({ version: '1.1' })
-      .then(({ alexa }) => {
+      .then(({ alexa, message }) => {
         alexaClient = alexa;
         $('fs').style.display = 'none';             // già a schermo intero dentro Alexa
         alexa.skill.onMessage(command);
+        if (message) command(message);              // es. "chiedi alla mia lavagna di scrivere ..."
       })
       .catch(() => {});
   });
