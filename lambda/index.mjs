@@ -43,7 +43,36 @@ const slotValue = (intent, name) => {
   return slot.value || null;
 };
 
+// Punto d'ingresso: funziona sia come trigger Alexa diretto sia via Function URL (HTTPS).
 export const handler = async (event) => {
+  const isHttp = event && event.requestContext && event.body !== undefined;
+  if (!isHttp) return handleAlexa(event);
+
+  let body;
+  try {
+    const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+    body = JSON.parse(raw);
+  } catch (e) {
+    return { statusCode: 400, body: 'Richiesta non valida' };
+  }
+
+  // Accetta solo richieste della propria skill (variabile d'ambiente SKILL_ID)
+  const skillId = process.env.SKILL_ID;
+  const appId = (((body.context || {}).System || {}).application || {}).applicationId;
+  if (skillId && appId !== skillId) {
+    console.log('Skill ID non autorizzato:', appId);
+    return { statusCode: 403, body: 'Non autorizzato' };
+  }
+
+  const result = await handleAlexa(body);
+  return {
+    statusCode: 200,
+    headers: { 'Content-Type': 'application/json;charset=UTF-8' },
+    body: JSON.stringify(result)
+  };
+};
+
+const handleAlexa = async (event) => {
   const request = event.request || {};
   const supported = (((event.context || {}).System || {}).device || {}).supportedInterfaces || {};
 
