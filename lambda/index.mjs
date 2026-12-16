@@ -2,6 +2,9 @@
 // Apre la lavagna web a schermo intero sull'Echo Show e le inoltra i comandi vocali
 // (Alexa Web API for Games).
 
+import crypto from 'node:crypto';
+import tls from 'node:tls';
+
 const WEB_APP_URL = 'https://valentinoricci.github.io/myAlexaWhiteboard/';
 const TIMEOUT_SECONDS = 1800; // inattività massima prima che Alexa chiuda la pagina
 
@@ -43,17 +46,98 @@ const slotValue = (intent, name) => {
   return slot.value || null;
 };
 
+// ---- verifica che la richiesta arrivi davvero da Alexa (obbligatoria per endpoint HTTPS) ----
+// Passi richiesti da Amazon: URL del certificato, catena di certificati valida per
+// echo-api.amazon.com, firma SHA-256 del corpo, timestamp entro 150 secondi.
+const MAX_SKEW_MS = 150 * 1000;
+const certCache = new Map(); // URL -> certificato foglia già validato
+let trustedRoots = null;
+
+const defaultRoots = () =>
+  trustedRoots || (trustedRoots = tls.rootCertificates.map((p) => new crypto.X509Certificate(p)));
+
+const defaultFetchPem = async (url) => {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('download certificato fallito: ' + res.status);
+  return res.text();
+};
+
+// L'URL deve essere https://s3.amazonaws.com[:443]/echo.api/...  (URL normalizza i "..")
+const isValidCertUrl = (raw) => {
+  let u;
+  try { u = new URL(raw); } catch (e) { return false; }
+  return u.protocol === 'https:' &&
+    u.hostname === 's3.amazonaws.com' &&
+    (u.port === '' || u.port === '443') &&
+    u.pathname.startsWith('/echo.api/');
+};
+
+const splitPem = (pem) => pem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) || [];
+
+const validateChain = (pems, now, roots) => {
+  const certs = pems.map((p) => new crypto.X509Certificate(p));
+  if (!certs.length) throw new Error('catena di certificati vuota');
+  for (const c of certs) {
+    if (now < Date.parse(c.validFrom) || now > Date.parse(c.validTo)) throw new Error('certificato non valido per data');
+  }
+  const leaf = certs[0];
+  if (!/(^|,\s*)DNS:echo-api\.amazon\.com(\s*,|$)/.test(leaf.subjectAltName || '')) {
+    throw new Error('certificato non emesso per echo-api.amazon.com');
+  }
+  for (let i = 0; i < certs.length - 1; i++) {
+    if (!certs[i].checkIssued(certs[i + 1]) || !certs[i].verify(certs[i + 1].publicKey)) {
+      throw new Error('catena di certificati non valida');
+    }
+  }
+  const last = certs[certs.length - 1];
+  const anchored = roots.some((r) =>
+    r.fingerprint256 === last.fingerprint256 || (last.checkIssued(r) && last.verify(r.publicKey)));
+  if (!anchored) throw new Error('autorità di certificazione non attendibile');
+  return leaf;
+};
+
+export const verifyAlexaRequest = async (headers, rawBody, body, opts = {}) => {
+  const now = opts.now ?? Date.now();
+  const h = {};
+  for (const k of Object.keys(headers || {})) h[k.toLowerCase()] = headers[k];
+
+  const certUrl = h['signaturecertchainurl'];
+  const signature = h['signature-256'];
+  if (!certUrl || !signature) throw new Error('intestazioni di firma mancanti');
+  if (!isValidCertUrl(certUrl)) throw new Error('URL del certificato non valido');
+
+  const ts = Date.parse(body && body.request && body.request.timestamp);
+  if (!Number.isFinite(ts) || Math.abs(now - ts) > MAX_SKEW_MS) throw new Error('timestamp fuori tolleranza');
+
+  let leaf = certCache.get(certUrl);
+  if (!leaf || now > Date.parse(leaf.validTo)) {
+    const pem = await (opts.fetchPem || defaultFetchPem)(certUrl);
+    leaf = validateChain(splitPem(pem), now, opts.roots || defaultRoots());
+    certCache.set(certUrl, leaf);
+  }
+  if (!crypto.verify('sha256', rawBody, leaf.publicKey, Buffer.from(signature, 'base64'))) {
+    throw new Error('firma non valida');
+  }
+};
+
 // Punto d'ingresso: funziona sia come trigger Alexa diretto sia via Function URL (HTTPS).
 export const handler = async (event) => {
   const isHttp = event && event.requestContext && event.body !== undefined;
   if (!isHttp) return handleAlexa(event);
 
-  let body;
+  let body, rawBody;
   try {
-    const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
-    body = JSON.parse(raw);
+    rawBody = Buffer.from(event.body, event.isBase64Encoded ? 'base64' : 'utf8');
+    body = JSON.parse(rawBody.toString('utf8'));
   } catch (e) {
     return { statusCode: 400, body: 'Richiesta non valida' };
+  }
+
+  try {
+    await verifyAlexaRequest(event.headers, rawBody, body);
+  } catch (e) {
+    console.log('Richiesta rifiutata:', e.message);
+    return { statusCode: 400, body: 'Richiesta non verificata' };
   }
 
   // Accetta solo richieste della propria skill (variabile d'ambiente SKILL_ID)
@@ -82,6 +166,7 @@ const handleAlexa = async (event) => {
         return reply({ speech: 'La lavagna funziona solo su un dispositivo Echo con schermo.', end: true });
       }
       return reply({
+        speech: 'Ecco la tua lavagna. Disegna con il dito, oppure chiedi aiuto.',
         directives: [{
           type: 'Alexa.Presentation.HTML.Start',
           request: { uri: WEB_APP_URL, method: 'GET' },

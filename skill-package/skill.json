@@ -4,18 +4,29 @@
       "locales": {
         "it-IT": {
           "name": "La mia lavagna",
-          "summary": "Una lavagna touch per scrivere e disegnare sull'Echo Show.",
+          "summary": "Una lavagna a tutto schermo per scrivere e disegnare con le dita sul tuo Echo Show.",
           "description": "Apre a tutto schermo una lavagna su cui scrivere e disegnare con le dita. Puoi cambiare colore, pulire la lavagna e sfogliare le pagine anche con la voce.",
           "examplePhrases": [
             "Alexa, apri la mia lavagna",
-            "Alexa, pulisci la lavagna",
-            "Alexa, nuova pagina"
+            "pulisci la lavagna",
+            "usa il rosso"
           ],
-          "keywords": ["lavagna", "disegno", "appunti", "whiteboard"]
+          "keywords": [
+            "lavagna",
+            "disegno",
+            "disegnare",
+            "appunti",
+            "promemoria",
+            "whiteboard",
+            "scrivere",
+            "famiglia"
+          ]
         }
       },
       "isAvailableWorldwide": false,
-      "distributionCountries": ["IT"],
+      "distributionCountries": [
+        "IT"
+      ],
       "testingInstructions": "Dire 'Alexa, apri la mia lavagna' su un Echo Show.",
       "category": "ORGANIZERS_AND_ASSISTANTS",
       "distributionMode": "PUBLIC"
@@ -23,7 +34,9 @@
     "apis": {
       "custom": {
         "interfaces": [
-          { "type": "ALEXA_PRESENTATION_HTML" }
+          {
+            "type": "ALEXA_PRESENTATION_HTML"
+          }
         ]
       }
     },
@@ -34,7 +47,9 @@
       "isExportCompliant": true,
       "containsAds": false,
       "locales": {
-        "it-IT": {}
+        "it-IT": {
+          "privacyPolicyUrl": "https://valentinoricci.github.io/myAlexaWhiteboard/privacy.html"
+        }
       }
     },
     "manifestVersion": "1.0"

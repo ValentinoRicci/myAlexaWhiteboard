@@ -13,7 +13,10 @@ Lavagna touch per scrivere e disegnare sull'Echo Show 15, apribile con la voce:
 | `index.html` | La lavagna (file unico, nessuna dipendenza) |
 | `skill-package/skill.json` | Manifesto della skill (interfaccia `ALEXA_PRESENTATION_HTML`) |
 | `skill-package/interactionModels/custom/it-IT.json` | Modello vocale in italiano |
-| `lambda/index.mjs` | Backend AWS Lambda (Node.js, nessuna dipendenza) |
+| `lambda/index.mjs` | Backend AWS Lambda (Node.js, nessuna dipendenza, verifica firma Alexa) |
+| `privacy.html` | Informativa privacy (pubblicata su GitHub Pages) |
+| `assets/` | Icone della skill (108 e 512 px) |
+| `DISTRIBUZIONE.md` | Testi da copiare nella scheda Distribution |
 
 ## Comandi vocali (con la lavagna aperta)
 
