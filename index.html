@@ -68,7 +68,7 @@
   </div>
   <div class="grp">
     <button id="bgbtn" title="Sfondo">▦</button>
-    <button id="send" title="Invia su Telegram">✉️</button>
+    <button id="send" title="Invia su Telegram" style="display:none">✉️</button>
     <button id="save" title="Scarica PNG">💾</button>
     <button id="fs" title="Schermo intero">⛶</button>
   </div>
@@ -365,6 +365,8 @@
       case 'text': addText(m.value); break;
       case 'send': flush(); sendBoard(m); break;
       case 'sendUnavailable': toast('Invio su Telegram non disponibile'); break;
+      // la skill dice se su questo account l'invio è configurato: solo allora mostra ✉️
+      case 'capabilities': $('send').style.display = m.send ? '' : 'none'; break;
     }
   }
   window.lavagnaCommand = command;
@@ -378,6 +380,7 @@
         alexaClient = alexa;
         $('fs').style.display = 'none';             // già a schermo intero dentro Alexa
         alexa.skill.onMessage(command);
+        try { alexa.skill.sendMessage({ type: 'hello' }); } catch (e) {}  // chiede quali funzioni sono attive
         if (message) command(message);              // es. "chiedi alla mia lavagna di scrivere ..."
       })
       .catch(() => {});

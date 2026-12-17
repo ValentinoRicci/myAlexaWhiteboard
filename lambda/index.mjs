@@ -295,6 +295,8 @@ const handleAlexa = async (event) => {
 
     case 'Alexa.Presentation.HTML.Message': {
       const msg = request.message || {};
+      // all'apertura la pagina chiede se mostrare il pulsante di invio
+      if (msg.type === 'hello') return toPage({ action: 'capabilities', send: canSend(event) });
       // pulsante "invia" toccato sulla lavagna
       if (msg.type === 'requestSend') {
         return canSend(event)
