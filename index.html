@@ -94,17 +94,75 @@
   let drawing = null, dpr = 1;
 
   // ---- persistenza ----
-  function load() {
+  // Archivio: localStorage se disponibile, altrimenti IndexedDB, altrimenti solo in memoria.
+  // (alcuni browser, come quello dell'Echo, possono bloccare localStorage)
+  let store = null, storeWarned = false;
+
+  function tryLocalStorage() {
     try {
-      const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.pages) && s.pages.length) state = s;
+      const k = KEY + '-test'; localStorage.setItem(k, '1'); localStorage.removeItem(k);
+      return { kind: 'localStorage',
+        get: () => Promise.resolve(localStorage.getItem(KEY)),
+        set: (v) => { localStorage.setItem(KEY, v); return Promise.resolve(); } };
+    } catch (e) { console.log('localStorage non disponibile:', e.name); return { error: e.name || 'errore' }; }
+  }
+
+  function tryIndexedDB() {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open('lavagna-echo', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('kv');
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = (mode) => db.transaction('kv', mode).objectStore('kv');
+          resolve({ kind: 'IndexedDB',
+            get: () => new Promise((ok, ko) => { const r = tx('readonly').get(KEY); r.onsuccess = () => ok(r.result || null); r.onerror = () => ko(r.error); }),
+            set: (v) => new Promise((ok, ko) => { const r = tx('readwrite').put(v, KEY); r.onsuccess = () => ok(); r.onerror = () => ko(r.error); }) });
+        };
+      } catch (e) { resolve(null); }
+      setTimeout(() => resolve(null), 3000); // se il browser non risponde
+    });
+  }
+
+  async function openStore() {
+    const ls = tryLocalStorage();
+    if (ls.get) return ls;
+    const idb = await tryIndexedDB();
+    if (idb) return idb;
+    toast('Salvataggio non disponibile su questo browser (' + ls.error + '): i disegni restano finché la lavagna è aperta');
+    storeWarned = true;
+    return null;
+  }
+
+  let preLoadStrokes = [];
+  async function load() {
+    store = await openStore();
+    if (!store) return;
+    try {
+      const s = JSON.parse(await store.get());
+      if (s && Array.isArray(s.pages) && s.pages.length) {
+        preLoadStrokes = state.pages[0].strokes;   // tratti fatti mentre si caricava
+        state = s;
+      }
     } catch (e) {}
   }
+  const drawnBeforeLoad = () => { const p = preLoadStrokes; preLoadStrokes = []; return p; };
   let saveT = null;
   function saveNow() {
     clearTimeout(saveT); saveT = null;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { toast('Memoria piena: scarica o pulisci qualche pagina'); }
+    if (!store) return;
+    let data;
+    try { data = JSON.stringify(state); } catch (e) { return; }
+    Promise.resolve().then(() => store.set(data)).catch((e) => {
+      console.log('Salvataggio fallito:', e && e.name);
+      if (storeWarned) return;          // avvisa una volta sola
+      storeWarned = true;
+      toast(e && e.name === 'QuotaExceededError'
+        ? 'Memoria piena: pulisci qualche pagina'
+        : 'Salvataggio non riuscito (' + ((e && e.name) || 'errore') + ')');
+    });
   }
   function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 400); }
   // se la pagina viene chiusa (es. "Alexa, esci") salva subito le modifiche in sospeso
@@ -369,7 +427,10 @@
       case 'capabilities': $('send').style.display = m.send ? '' : 'none'; break;
     }
   }
-  window.lavagnaCommand = command;
+  // i comandi aspettano che la lavagna salvata sia caricata
+  let ready = Promise.resolve();
+  const runCommand = (m) => ready.then(() => command(m));
+  window.lavagnaCommand = runCommand;
 
   // ---- ponte con la skill Alexa (Web API for Games) ----
   let alexaClient = null, lastPing = Date.now();
@@ -379,9 +440,9 @@
       .then(({ alexa, message }) => {
         alexaClient = alexa;
         $('fs').style.display = 'none';             // già a schermo intero dentro Alexa
-        alexa.skill.onMessage(command);
+        alexa.skill.onMessage(runCommand);
         try { alexa.skill.sendMessage({ type: 'hello' }); } catch (e) {}  // chiede quali funzioni sono attive
-        if (message) command(message);              // es. "chiedi alla mia lavagna di scrivere ..."
+        if (message) runCommand(message);           // es. "chiedi alla mia lavagna di scrivere ..."
       })
       .catch(() => {});
   });
@@ -393,7 +454,13 @@
     }
   });
 
-  load(); applyBg(); resize();
+  applyBg(); resize();                       // lavagna subito utilizzabile
+  ready = load().then(() => {
+    const drawnMeanwhile = drawnBeforeLoad();
+    if (drawnMeanwhile.length) page().strokes.push(...drawnMeanwhile);   // non perdere tratti fatti durante il caricamento
+    applyBg(); redraw();
+    if (drawnMeanwhile.length) save();
+  });
 })();
 </script>
 </body>
