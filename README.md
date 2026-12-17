@@ -28,6 +28,7 @@ Lavagna touch per scrivere e disegnare sull'Echo Show 15, apribile con la voce:
 - "Alexa, usa il rosso" (nero, rosso, blu, verde, arancione, viola, bianco)
 - "Alexa, prendi la gomma" (penna, evidenziatore, gomma)
 - "Alexa, cambia sfondo"
+- "Alexa, invia la lavagna" (foto + testo dettato su Telegram; anche con il pulsante ✉️)
 - "Alexa, esci" chiude la lavagna
 
 ## Installazione della skill
@@ -50,3 +51,18 @@ Facoltativo: routine nell'app Alexa con frase "apri lavagna" e azione personaliz
 - I disegni sono salvati nel browser del dispositivo (localStorage).
 - Se la skill resta inattiva 30 minuti Alexa chiude la pagina; mentre si disegna
   la pagina manda un segnale ogni 2 minuti per tenerla aperta.
+
+## Invio su Telegram (uso personale)
+
+Variabili d'ambiente della funzione Lambda:
+
+| Chiave | Valore |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | token del bot creato con @BotFather |
+| `TELEGRAM_CHAT_ID` | id della chat a cui inviare (da `getUpdates`) |
+| `OWNER_USER_ID` | il tuo userId Alexa: solo tu puoi inviare (te lo suggerisce il primo messaggio) |
+
+Timeout della funzione: almeno 15 secondi (Configurazione → Configurazione generale).
+
+Come funziona: la skill consegna alla pagina un permesso firmato valido 10 minuti; la pagina carica
+l'immagine su `<Function URL>/send`; Lambda controlla il permesso e la inoltra al bot.

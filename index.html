@@ -68,6 +68,7 @@
   </div>
   <div class="grp">
     <button id="bgbtn" title="Sfondo">▦</button>
+    <button id="send" title="Invia su Telegram">✉️</button>
     <button id="save" title="Scarica PNG">💾</button>
     <button id="fs" title="Schermo intero">⛶</button>
   </div>
@@ -278,13 +279,46 @@
   $('bgbtn').onclick = () => { state.bg = BGS[(BGS.indexOf(state.bg) + 1) % BGS.length]; applyBg(); save(); };
   function applyBg() { board.className = state.bg; }
 
-  $('save').onclick = () => {
+  // immagine PNG della pagina corrente su sfondo bianco
+  function exportPng() {
     const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
     const o = out.getContext('2d'); o.fillStyle = '#ffffff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
+    return out.toDataURL('image/png');
+  }
+  $('save').onclick = () => {
     const a = document.createElement('a');
     a.download = 'lavagna-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.png';
-    a.href = out.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
+    a.href = exportPng(); document.body.appendChild(a); a.click(); a.remove();
   };
+
+  // ---- invio su Telegram (tramite la skill Alexa) ----
+  let sending = false;
+  $('send').onclick = () => {
+    if (!alexaClient) { toast('L\'invio funziona aprendo la lavagna con Alexa'); return; }
+    if (sending) return;
+    toast('Preparo l\'invio…');
+    try { alexaClient.skill.sendMessage({ type: 'requestSend' }); } catch (e) { toast('Invio non riuscito'); }
+  };
+  async function sendBoard(m) {
+    if (!m.token || !m.url) { toast('Invio non disponibile'); return; }
+    if (sending) return;
+    sending = true; $('send').disabled = true; toast('Invio in corso…');
+    const texts = page().strokes.filter((s) => s.t === 'text').map((s) => s.lines.join(' '));
+    try {
+      const res = await fetch(m.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },   // richiesta "semplice": niente preflight CORS
+        body: JSON.stringify({ token: m.token, image: exportPng(), texts,
+          page: (state.cur + 1) + '/' + state.pages.length, userHint: m.userHint })
+      });
+      const j = await res.json().catch(() => ({}));
+      toast(res.ok ? 'Inviata su Telegram ✓' : 'Invio non riuscito: ' + (j.error || res.status));
+    } catch (e) {
+      toast('Invio non riuscito: problema di rete');
+    } finally {
+      sending = false; $('send').disabled = false;
+    }
+  }
   $('fs').onclick = () => {
     const d = document, el = d.documentElement;
     try {
@@ -329,6 +363,8 @@
       case 'tool': { const t = TOOL_NAMES[(m.value || '').toLowerCase()]; if (t) setTool(t); break; }
       case 'background': $('bgbtn').onclick(); break;
       case 'text': addText(m.value); break;
+      case 'send': flush(); sendBoard(m); break;
+      case 'sendUnavailable': toast('Invio su Telegram non disponibile'); break;
     }
   }
   window.lavagnaCommand = command;

@@ -136,6 +136,23 @@
             "aggiungi la nota {testo}",
             "prendi nota {testo}"
           ]
+        },
+        {
+          "name": "InviaIntent",
+          "samples": [
+            "invia la lavagna",
+            "manda la lavagna",
+            "spedisci la lavagna",
+            "condividi la lavagna",
+            "invia su telegram",
+            "manda su telegram",
+            "mandala su telegram",
+            "inviala su telegram",
+            "invia la pagina",
+            "manda la pagina",
+            "inviare la lavagna",
+            "mandare la lavagna"
+          ]
         }
       ],
       "types": [
